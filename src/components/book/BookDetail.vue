@@ -1,277 +1,238 @@
 <template>
-  <div class="container h-100" style="background-color: #ebebeb;margin-top: -20px">
-    <div class="p-4">
-      <el-tabs v-model="activeName">
-        <el-tab-pane label="作品基本信息" name="first">
-          <el-form :model="bookForm" :rules="bookRules" label-width="100px">
-            <el-row>
-              <el-col :span="14">
-                <el-form-item label="书名" prop="bname">
-                  <el-input v-model="bookForm.bname" style="width: 300px;"></el-input>
-                </el-form-item>
-              </el-col>
-              <el-col :span="10">
-                <el-form-item label="标签" prop="bookTags">
-                  <el-select v-model="bookTags" multiple placeholder="请选择" filterable @change="handleChange">
-                    <el-option
-                        v-for="item in tags"
-                        :key="item.tid"
-                        :label="item.tname"
-                        :value="item.tid">
-                    </el-option>
-                  </el-select>
-                </el-form-item>
-              </el-col>
-            </el-row>
-            <el-form-item label="封面" prop="email">
-              <div class="grid-content bg-purple">
-                <div class="input-group mb-3">
-                  <img :src="'http://localhost:8082'+bookForm.imageSrc" class="img-thumbnail" alt="..." style="width: 200px;height: 200px">
-                  <div class="custom-file">
-                    <form method="post" enctype="multipart/form-data">
-                      <input  @change="getFile($event)" type="file" class="custom-file-input" id="inputGroupFile01" aria-describedby="inputGroupFileAddon01">
-                    </form>
-                  </div>
-                </div>
-              </div>
-            </el-form-item>
-            <el-form-item label="上架状态" prop="bookStatus">
-              <el-select :disabled="chapterNum<10" v-model="bookForm.bookStatus" placeholder="至少有10章">
-                <el-option label="上架中" value="1"></el-option>
-                <el-option label="未上架" value="0"></el-option>
-              </el-select>
-              <span v-show="chapterNum<10" class="text-warning m-2">本书章节未达10章不可上架</span>
-            </el-form-item>
-            <el-form-item label="简介" prop="introduction">
-              <el-input type="textarea" v-model="bookForm.introduction" :autosize="{ minRows: 5, maxRows: 10}"></el-input>
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" @click="updateAll">更新</el-button>
-            </el-form-item>
-          </el-form>
-        </el-tab-pane>
-        <el-tab-pane label="用户自定义标签" name="second">
-          <el-collapse v-model="activeNames">
-            <el-select v-model="value" placeholder="请选择" @change="selectBookReviews">
-              <el-option
-                  v-for="item in options"
-                  :key="item.value"
-                  :label="item.label"
-                  :value="item.value"
-                  >
-              </el-option>
-            </el-select>
-              <ul class="list-group">
-                <li v-for="(item,index) in bookReview.list" :key="index" class="list-group-item">
-                  <div class="text-primary">{{item.customTag}}</div>
-                  <div class="m-3">
-                    <div class="row">
-                      <span class="col-10">
-                        <div class="font-weight-bold">用户：{{item.user.uname}}</div>
-                        <div class="text-muted">{{item.brDate}}</div>
-                      </span>
-                      <span class="col">
-                        <el-button
-                            v-if="item.tagStatus==='0'"
-                            type="primary"
-                            size="small"
-                            @click="updateCustomTag(item.brid,'1')">
-                          显示
-                        </el-button>
-                        <el-button
-                            v-else
-                            type="danger"
-                            size="small"
-                            @click="updateCustomTag(item.brid,'0')">
-                          隐藏
-                        </el-button>
-                      </span>
-                    </div>
-                    <div class="m-3 bg-dark-subtle">
-                      <p>
-                        {{item.brContent}}
-                      </p>
-                    </div>
-                  </div>
-                </li>
-              </ul>
-<!--            </el-collapse-item>-->
-          </el-collapse>
-          <el-pagination
-              background
-              layout="prev, pager, next"
-              :total="bookReview.total"
-              :current-page="pageNum"
-              :page-size="pageSize"
-              @current-change="handleCurrentChange">
-          </el-pagination>
-        </el-tab-pane>
-      </el-tabs>
+  <div class="book-detail">
+    <div class="book-detail-header">
+      <h2>{{ isEdit ? '编辑书籍' : '书籍详情' }}</h2>
+      <el-button type="primary" @click="saveBook" v-if="isEdit">保存</el-button>
+      <el-button @click="goBack">返回</el-button>
     </div>
+    <el-form :model="bookForm" label-width="120px" v-if="isEdit">
+      <el-form-item label="书名">
+        <el-input v-model="bookForm.title" placeholder="请输入书名" />
+      </el-form-item>
+      <el-form-item label="作者">
+        <el-input v-model="bookForm.author" placeholder="请输入作者" />
+      </el-form-item>
+      <el-form-item label="分类">
+        <el-select v-model="bookForm.category" placeholder="请选择分类">
+          <el-option label="玄幻" value="xuanhuan" />
+          <el-option label="都市" value="dushi" />
+          <el-option label="历史" value="lishi" />
+          <el-option label="科幻" value="kehuan" />
+          <el-option label="仙侠" value="xianxia" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="状态">
+        <el-select v-model="bookForm.status" placeholder="请选择状态">
+          <el-option label="连载中" value="serializing" />
+          <el-option label="已完结" value="completed" />
+          <el-option label="暂停更新" value="paused" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="字数">
+        <el-input-number v-model="bookForm.wordCount" :min="0" placeholder="请输入字数" />
+      </el-form-item>
+      <el-form-item label="简介">
+        <el-input type="textarea" v-model="bookForm.description" placeholder="请输入书籍简介" rows="5" />
+      </el-form-item>
+    </el-form>
+    <el-card v-else shadow="hover">
+      <template #header>
+        <div class="card-header">
+          <span>{{ bookDetail.title }}</span>
+          <el-button type="primary" @click="switchToEdit">编辑</el-button>
+        </div>
+      </template>
+      <div class="book-info">
+        <div class="info-item">
+          <span class="label">作者：</span>
+          <span class="value">{{ bookDetail.author }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">分类：</span>
+          <span class="value">{{ bookDetail.category }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">状态：</span>
+          <el-tag :type="getStatusType(bookDetail.status)">{{ getStatusText(bookDetail.status) }}</el-tag>
+        </div>
+        <div class="info-item">
+          <span class="label">字数：</span>
+          <span class="value">{{ bookDetail.wordCount }} 字</span>
+        </div>
+        <div class="info-item">
+          <span class="label">创建时间：</span>
+          <span class="value">{{ bookDetail.createTime }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">简介：</span>
+          <div class="value description">{{ bookDetail.description }}</div>
+        </div>
+      </div>
+    </el-card>
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { ref, computed, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import http from '../../interceptors/http'
 
-  export default {
-    name:'BookDetail',
-    data(){
-      return{
-        bid:'',
-        activeName: 'first',
-        activeNames:['1'],
-        chapterNum:0,
-        pageNum:1,
-        pageSize:3,
-        bookForm:{
-          bid:'',
-          bname:'',
-          introduction:'',
-          bookStatus:0,
-          bookDate:'',
-          picture:'',
-          imageSrc:'',
-          changeP:'0'
-        },
-        tags:[
-          {tid:'',tname:''}
-        ],
-        bookTags:[],
-        bookRules: {
-          bname: [
-            { required: true, message: '请输入书名', trigger: 'blur' },
+const router = useRouter()
+const route = useRoute()
 
-          ],
-          introduction: [
-            { required: true, message: '请填写简介', trigger: 'blur' }
-          ]
-        },
-        bookReview:{
-          pages:0,
-          prePage:0,
-          total:0,
-          list:[
+const bookId = computed(() => route.params.id)
+const isEdit = computed(() => bookId.value === 'new' || route.query.edit === 'true')
 
-          ]
-        },
-        options: [{
-          value: -1,
-          label: '全部'
-        }, {
-          value: 1,
-          label: '已显示'
-        }, {
-          value: 0,
-          label: '未显示'
-        }],
-        value:-1
-      }
-    },
-    computed:{
+// 书籍表单
+interface BookForm {
+  title: string
+  author: string
+  category: string
+  status: string
+  wordCount: number
+  description: string
+}
 
-    },
-    methods:{
-      getBid(){
-        this.bid = this.$route.params.bid;
-      },
-      async selectBook(){
-        const response = await this.$http.get("/book/selectBookByBid?bid="+this.bid)
-        this.bookForm = response.data.data
-        this.bookForm.imageSrc = response.data.data.picture
-      },
-      async selectAllTags() {
-        const response = await this.$http.get("/tag/selectAllTags")
-        this.tags = response.data.data
-      },
-      async selectBookTags() {
-        const response = await this.$http.get("/tag/selectTagByBid?bid=" + this.bid)
-        this.bookTags = response.data.data
-      },
-      async countChapter() {
-        const response = await this.$http.get("/chapter/countChapter?bid=" + this.bid)
-        this.chapterNum = response.data.data
-      },
-      async selectBookReviews() {
-        const response = await this.$http.post("/review/selectBookReviewWithTagByBid",
-          this.$qs.stringify({bid:this.bid,
-          pageNum:this.pageNum,
-          pageSize:this.pageSize,
-          type:this.value})
-        )
-        this.bookReview = response.data.data
-      },
-      getFile(event) {
-        this.bookForm.picture = event.target.files[0];
-        this.bookForm.changeP = '1'
-        const reader = new FileReader();
-        reader.onload = function(e) {
-          this.bookForm.imageSrc = e.target.result;
-        }.bind(this);
-        reader.readAsDataURL(this.bookForm.picture);
-      },
-      updateBookInfo(){
-        let formData = new FormData();
-        formData.append('bname', this.bookForm.bname);
-        formData.append('introduction', this.bookForm.introduction);
-        formData.append('picture', this.bookForm.picture);
-        formData.append('bookStatus', this.bookForm.bookStatus);
-        formData.append('bid', this.bookForm.bid);
-        formData.append('changeP', this.bookForm.changeP);
-        let config = {
-          headers: {
-            'Content-Type': 'multipart/form-data'
-          }
-        }
-        const response = this.$http.post('/book/addOrUpdateBook',formData,config)
-        console.log(response)
-      },
-      async updateBookTags() {
-        const response = await this.$http.post('/tag/setTags', {
-          bid: this.bookForm.bid,
-          tags: this.bookTags
-        })
-        console.log(response)
-      },
-      async updateCustomTag(brid,tagStatus){
-        const response = await this.$http.post('/review/updateCustomTag',
-        this.$qs.stringify({
-          brid:brid,
-          tagStatus:tagStatus
-        }))
-        await this.selectBookReviews()
-        console.log(response)
-      },
-      updateAll(){
-        this.updateBookInfo()
-        this.updateBookTags()
-        this.refresh()
-      },
-      handleChange(value) {
-        if (value.length > 5) {
-          this.$message.error('最多只能选择5个选项');
-          this.bookTags = value.slice(0, 5);
-        }
-      },
-      handleCurrentChange(val) {
-        this.pageNum = val;
-        this.selectBookReviews();
-      },
-      refresh(){
-        setTimeout(() => {
-          this.$router.go(0);
-        }, 100);
-      }
-    },
-    created() {
-      this.getBid()
-    },
-    mounted() {
-      this.selectBookTags()
-      this.selectBook()
-      this.selectAllTags()
-      this.countChapter()
-      this.selectBookReviews()
+const bookForm = ref<BookForm>({
+  title: '',
+  author: '',
+  category: '',
+  status: 'serializing',
+  wordCount: 0,
+  description: ''
+})
+
+// 书籍详情
+const bookDetail = ref<any>({
+  id: 0,
+  title: '',
+  author: '',
+  category: '',
+  status: '',
+  wordCount: 0,
+  createTime: '',
+  description: ''
+})
+
+// 状态映射
+const statusMap = {
+  serializing: { text: '连载中', type: 'primary' },
+  completed: { text: '已完结', type: 'success' },
+  paused: { text: '暂停更新', type: 'warning' }
+}
+
+const getStatusText = (status: string) => {
+  return statusMap[status as keyof typeof statusMap]?.text || status
+}
+
+const getStatusType = (status: string) => {
+  return statusMap[status as keyof typeof statusMap]?.type || ''
+}
+
+// 切换到编辑模式
+const switchToEdit = () => {
+  router.push({ path: `/books/${bookId.value}`, query: { edit: 'true' } })
+}
+
+// 保存书籍
+const saveBook = async () => {
+  try {
+    if (bookId.value === 'new') {
+      // 新增书籍
+      const response = await http.post('/api/books', bookForm.value)
+      console.log('新增书籍成功:', response.data)
+    } else {
+      // 更新书籍
+      const response = await http.put(`/api/books/${bookId.value}`, bookForm.value)
+      console.log('更新书籍成功:', response.data)
     }
-
+    router.push('/books')
+  } catch (error) {
+    console.error('保存书籍失败:', error)
   }
+}
+
+// 返回列表
+const goBack = () => {
+  router.push('/books')
+}
+
+// 获取书籍详情
+const fetchBookDetail = async () => {
+  if (bookId.value === 'new') return
+  
+  try {
+    const response = await http.get(`/api/books/${bookId.value}`)
+    bookDetail.value = response.data
+    if (isEdit.value) {
+      bookForm.value = {
+        title: response.data.title,
+        author: response.data.author,
+        category: response.data.category,
+        status: response.data.status,
+        wordCount: response.data.wordCount,
+        description: response.data.description
+      }
+    }
+  } catch (error) {
+    console.error('获取书籍详情失败:', error)
+  }
+}
+
+onMounted(() => {
+  fetchBookDetail()
+})
 </script>
+
+<style scoped>
+.book-detail {
+  padding: 20px;
+  background-color: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.book-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.book-detail-header h2 {
+  margin: 0;
+  font-size: 20px;
+  color: #303133;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.book-info {
+  margin-top: 20px;
+}
+
+.info-item {
+  margin-bottom: 15px;
+  display: flex;
+  align-items: flex-start;
+}
+
+.label {
+  font-weight: bold;
+  width: 80px;
+  flex-shrink: 0;
+}
+
+.value {
+  flex: 1;
+}
+
+.description {
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+</style>

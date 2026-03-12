@@ -1,211 +1,196 @@
-<style scoped>
-.list-group {
-  border: none;
-}
-
-.list-group-item {
-  border: none;
-}
-.disabled{
-  .el-upload--picture-card{
-    display: none;
-  }
-}
-</style>
 <template>
-  <div class="container h-100" style="background-color: #ebebeb;margin-top: -20px">
-    <div class="p-4">
-      <div>
-        <el-button type="primary" @click="dialogVisible1 = true">新建作品</el-button>
-        <el-dialog
-            title="提示"
-            :visible.sync="dialogVisible1"
-            width="70%"
-            :modal-append-to-body="false">
-          <span>
-            <el-form :model="bookForm" :rules="bookRules" ref="ruleForm" label-width="100px" class="demo-ruleForm">
-              <el-form-item label="书名" prop="bname">
-                <el-input v-model="bookForm.bname"></el-input>
-              </el-form-item>
-              <el-form-item label="封面" prop="picture">
-                  <div class="grid-content bg-purple">
-                        <div class="input-group mb-3">
-                            <div class="custom-file">
-                                <form method="post" enctype="multipart/form-data">
-                                    <input  @change="getFile($event)" type="file" class="custom-file-input" id="inputGroupFile01" aria-describedby="inputGroupFileAddon01">
-                                </form>
-                            </div>
-                            <img :src="bookForm.imageSrc" class="img-thumbnail" alt="..." style="width: 200px;height: 200px">
-                        </div>
-                    </div>
-              </el-form-item>
-              <el-form-item label="简介" prop="introduction">
-                <el-input type="textarea" :autosize="{ minRows: 5, maxRows: 10}" v-model="bookForm.introduction"></el-input>
-              </el-form-item>
-              <el-form-item>
-                <el-button type="primary" @click="insertBook">创建</el-button>
-                <el-button @click="dialogVisible1 = false">取 消</el-button>
-              </el-form-item>
-            </el-form>
-          </span>
-        </el-dialog>
-      </div>
-      <el-table
-          :data="book"
-          stripe
-          style="width: 100%">
-        <el-table-column
-            fixed="left"
-            label="序号"
-            width="50">
-          <template slot-scope="scope">
-            {{ scope.$index + 1 }}
-          </template>
-        </el-table-column>
-        <el-table-column
-            prop="bid"
-            label=""
-            width="50"
-            v-if="false"
-        >
-        </el-table-column>
-        <el-table-column
-            prop="picture"
-            label="封面"
-            width="200">
-          <template slot-scope="scope">
-            <img class="img-thumbnail" :src="'http://localhost:8082'+scope.row.picture" alt="封面" style="width: 100px;height: 100px">
-          </template>
-        </el-table-column>
-        <el-table-column
-            prop="bname"
-            label="名称"
-            width="150">
-        </el-table-column>
-        <el-table-column
-            prop="bookDate"
-            width="150"
-            label="日期">
-        </el-table-column>
-        <el-table-column
-            prop="bookStatus"
-            width="100"
-            label="上架状态">
-          <template slot-scope="scope">
-            <span>{{scope.row.bookStatus==='1'?'上架中':'未上架'}}</span>
-          </template>
-        </el-table-column>
-        <el-table-column
-            fixed="right"
-            label=""
-            width="">
-          <template slot-scope="scope">
-            <div>
-              <ul class="list-group">
-                <li class="list-group-item">
-                  <router-link :to="'/bookDetail/' + scope.row.bid"><el-button type="primary">详情</el-button></router-link>
-                </li>
-                <li v-show="scope.row.bookStatus==='0'" class="list-group-item"><el-button type="danger" @click="deleteBookByBid(scope.row.bid)">删除</el-button></li>
-              </ul>
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
+  <div class="book-list">
+    <div class="book-list-header">
+      <h2>书籍列表</h2>
+      <el-button type="primary" @click="addBook">添加书籍</el-button>
+    </div>
+    <div class="book-list-toolbar">
+      <el-input
+        v-model="searchQuery"
+        placeholder="搜索书籍名称"
+        prefix-icon="el-icon-search"
+        style="width: 300px; margin-right: 10px"
+      />
+      <el-select v-model="statusFilter" placeholder="状态" style="width: 120px; margin-right: 10px">
+        <el-option label="全部" value="" />
+        <el-option label="连载中" value="serializing" />
+        <el-option label="已完结" value="completed" />
+        <el-option label="暂停更新" value="paused" />
+      </el-select>
+      <el-button type="primary" @click="handleSearch">搜索</el-button>
+    </div>
+    <el-table :data="books" style="width: 100%">
+      <el-table-column prop="id" label="ID" width="80"></el-table-column>
+      <el-table-column prop="title" label="书名" width="200"></el-table-column>
+      <el-table-column prop="author" label="作者" width="120"></el-table-column>
+      <el-table-column prop="category" label="分类" width="100"></el-table-column>
+      <el-table-column prop="status" label="状态" width="100">
+        <template #default="{ row }">
+          <el-tag :type="getStatusType(row.status)">{{ getStatusText(row.status) }}</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column prop="wordCount" label="字数" width="100"></el-table-column>
+      <el-table-column prop="createTime" label="创建时间" width="180"></el-table-column>
+      <el-table-column label="操作" width="150">
+        <template #default="{ row }">
+          <el-button size="small" type="primary" @click="editBook(row.id)">编辑</el-button>
+          <el-button size="small" type="danger" @click="deleteBook(row.id)">删除</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+    <div class="pagination">
+      <el-pagination
+        v-model:current-page="currentPage"
+        v-model:page-size="pageSize"
+        :page-sizes="[10, 20, 50, 100]"
+        layout="total, sizes, prev, pager, next, jumper"
+        :total="total"
+        @size-change="handleSizeChange"
+        @current-change="handleCurrentChange"
+      />
     </div>
   </div>
 </template>
-<script>
 
-export default {
-    name:'BookList',
-    data(){
-      var checkBname = async (rule, value, callback) => {
-        const response = await this.$http.post('/book/bnameIsExist?bname='+this.bookForm.bname);
-        if (response.data.code === 4000) {
-          callback(new Error('书名已存在'));
-        } else {
-          callback();
-        }
+<script setup lang="ts">
+import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import http from '../../interceptors/http'
+import { ElMessageBox } from 'element-plus'
 
-      };
-      return{
-        dialogVisible1:false,
-        dialogImageUrl: '',
-        dialogImageName: '',
-        disabled: false,
-        uploadDisabled:true,
-        bookForm:{
-          bname:'',
-          introduction:'',
-          picture:'',
-          imageSrc: '',
-          bookStatus: '0'
-        },
-        bookRules: {
-          bname: [
-            { required: true, message: '请输入书名', trigger: 'blur' },
-            { validator:checkBname,trigger: 'blur'}
+const router = useRouter()
 
-          ],
-          introduction: [
-            { required: true, message: '请填写简介', trigger: 'blur' }
-          ]
-        },
-        book:[
-          {
-            bid:'',
-            bname:'',
-            introduction:'',
-            picture:'',
-            bookStatus:'',
-            bookDate:''
-          }
-        ]
+// 搜索和过滤
+const searchQuery = ref('')
+const statusFilter = ref('')
+
+// 分页
+const currentPage = ref(1)
+const pageSize = ref(10)
+const total = ref(0)
+
+// 书籍数据
+interface Book {
+  id: number
+  title: string
+  author: string
+  category: string
+  status: string
+  wordCount: number
+  createTime: string
+}
+
+const books = ref<Book[]>([])
+
+// 状态映射
+const statusMap = {
+  serializing: { text: '连载中', type: 'primary' },
+  completed: { text: '已完结', type: 'success' },
+  paused: { text: '暂停更新', type: 'warning' }
+}
+
+const getStatusText = (status: string) => {
+  return statusMap[status as keyof typeof statusMap]?.text || status
+}
+
+const getStatusType = (status: string) => {
+  return statusMap[status as keyof typeof statusMap]?.type || ''
+}
+
+// 搜索
+const handleSearch = () => {
+  currentPage.value = 1
+  fetchBooks()
+}
+
+// 分页
+const handleSizeChange = (size: number) => {
+  pageSize.value = size
+  fetchBooks()
+}
+
+const handleCurrentChange = (current: number) => {
+  currentPage.value = current
+  fetchBooks()
+}
+
+// 添加书籍
+const addBook = () => {
+  router.push('/books/new')
+}
+
+// 编辑书籍
+const editBook = (id: number) => {
+  router.push(`/books/${id}`)
+}
+
+// 删除书籍
+const deleteBook = (id: number) => {
+  ElMessageBox.confirm('确定要删除这本书吗？', '提示', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(() => {
+    // 调用API删除书籍
+    console.log('删除书籍:', id)
+  }).catch(() => {
+    // 取消删除
+  })
+}
+
+// 获取书籍列表
+const fetchBooks = async () => {
+  try {
+    const response = await http.get('/api/books', {
+      params: {
+        page: currentPage.value,
+        pageSize: pageSize.value,
+        keyword: searchQuery.value,
+        status: statusFilter.value
       }
-    },
-    methods:{
-      async selectBookList() {
-        const response = await this.$http.get('/book/selectBook')
-        this.book = response.data.data
-      },
-      getFile(event) {
-        this.bookForm.picture = event.target.files[0];
-        const reader = new FileReader();
-        reader.onload = function(e) {
-          this.bookForm.imageSrc = e.target.result;
-        }.bind(this);
-        reader.readAsDataURL(this.bookForm.picture);
-      },
-      async insertBook(){
-        let formData = new FormData();
-        formData.append('bname', this.bookForm.bname);
-        formData.append('introduction', this.bookForm.introduction);
-        formData.append('picture', this.bookForm.picture);
-        formData.append('bookStatus', this.bookForm.bookStatus);
-        let config = {
-          headers: {
-            'Content-Type': 'multipart/form-data'
-          }
-        }
-        const response = this.$http.post('/book/addOrUpdateBook',formData,config)
-        console.log(response)
-        this.dialogVisible1=false
-        this.refresh()
-      },
-      deleteBookByBid(bid){
-        const response = this.$http.get('/book/deleteBook?bid='+bid)
-        console.log(response)
-        this.refresh()
-      },
-      refresh(){
-        setTimeout(() => {
-          this.$router.go(0);
-        }, 100);
-      }
-
-    },
-    mounted() {
-      this.selectBookList();
-    }
+    })
+    books.value = response.data.data
+    total.value = response.data.total
+  } catch (error) {
+    console.error('获取书籍列表失败:', error)
   }
+}
+
+onMounted(() => {
+  fetchBooks()
+})
 </script>
+
+<style scoped>
+.book-list {
+  padding: 20px;
+  background-color: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.book-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.book-list-header h2 {
+  margin: 0;
+  font-size: 20px;
+  color: #303133;
+}
+
+.book-list-toolbar {
+  display: flex;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.pagination {
+  margin-top: 20px;
+  display: flex;
+  justify-content: flex-end;
+}
+</style>
